@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oche – Dart-Scorer</title>
+<meta name="claude:search" content="Dart-Scorer mit Kamera-Erkennung für bis zu vier Spieler am selben Board. X01 (501, 301, 701) mit Double-In und Double-Out, Cricket und Around the Clock, Average, First-9, Checkout-Vorschläge und Spielerprofile mit Langzeit-Statistik. Dunkle Oberfläche mit einer antippbaren Dartscheibe als Eingabe, ähnlich einer automatischen Dart-Zähl-App.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1ebde,#0e110f);--ink:light-dark(#121512,#f2ecdf);--card:light-dark(#fffaf0,#181c19);--card2:light-dark(#e8e0cf,#222823);--line:light-dark(#d6ccb7,#2c332d);--mut:light-dark(#5b6159,#9ca499);--red:#d4252b;--green:#12864a;--acc:light-dark(#b81d23,#ff5257);--b0:#121412;--b1:#1b1d1b;--b2:#efe4c8;--wire:#9a9a8f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px);font-weight:800}h2{font-size:30px;font-weight:700}h3{font-size:21px;font-weight:700}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:hover{border-color:var(--mut)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=number],select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;color:var(--ink)}
+.mut{color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+header{background:#0e110f;color:#f2ecdf;border-bottom:4px solid var(--red)}
+header .in{max-width:1240px;margin:0 auto;padding:8px 16px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+header .logo{font:800 28px "Barlow Condensed",sans-serif;margin-right:auto;display:flex;gap:8px;align-items:center;background:none;border:0;color:inherit;padding:4px 0}
+header nav{display:flex;gap:4px;flex-wrap:wrap}
+header nav button{background:transparent;border-color:transparent;color:#f2ecdf}
+header nav button.on{background:#f2ecdf;color:#0e110f}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:28px}
+.hero .board{max-width:520px;width:100%;margin:auto}
+.hero .acts{display:grid;gap:10px}
+.hero .acts button{min-height:58px;font-size:19px;text-align:left;padding:10px 18px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero .board{max-width:340px}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font:700 40px/1 "Barlow Condensed",sans-serif}
+.kpi span{color:var(--mut);font-size:14px}
+.kpi.hot b{color:var(--acc)}
+/* board */
+.board{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.board text{fill:#f2ecdf;font:700 19px "Barlow Condensed",sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.board path{stroke:var(--wire);stroke-width:.7}
+.board .mk{fill:#ffd23f;stroke:#121412;stroke-width:2;pointer-events:none}
+.board .mk.old{fill:#9ca499;opacity:.7}
+svg.tap{cursor:crosshair}
+/* game */
+.ghead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.pl{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px;position:relative}
+.pl.act{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 25%,transparent)}
+.pl .pn{font-weight:700;display:flex;justify-content:space-between;gap:6px}
+.pl .ps{font:800 clamp(44px,7vw,64px)/1 "Barlow Condensed",sans-serif;margin:4px 0}
+.pl .pm{font-size:14px;color:var(--mut)}
+.legs{display:inline-flex;gap:3px;vertical-align:middle}.legs i{width:10px;height:10px;border-radius:50%;border:2px solid var(--mut)}.legs i.w{background:var(--green);border-color:var(--green)}
+.turn{background:#0e110f;color:#f2ecdf;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.turn .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.2fr);gap:8px;margin-top:10px}
+.slot{border:2px solid #3a423b;border-radius:10px;text-align:center;font:700 30px/1 "Barlow Condensed",sans-serif;padding:10px 4px}
+.slot.f{border-color:#f2ecdf}.slot.sum{background:var(--red);border-color:var(--red)}
+.co{margin-top:10px;font:700 22px "Barlow Condensed",sans-serif;color:#ffd23f;min-height:26px}
+.inpbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.inpbar .grow{flex:1}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pad button{min-height:52px;font:700 22px "Barlow Condensed",sans-serif;padding:4px}
+.boardbox{max-width:560px;margin:0 auto;width:100%}
+.ct{width:100%;border-collapse:collapse;text-align:center;font:700 22px "Barlow Condensed",sans-serif}
+.ct th,.ct td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.ct td.n{font-size:26px;background:var(--card2)}
+.ct tr.closed td.n{color:var(--mut);text-decoration:line-through}
+.ct .ac{background:color-mix(in srgb,var(--red) 12%,transparent)}
+.ct svg{width:28px;height:28px;vertical-align:middle}
+/* lists */
+.plist{display:grid;gap:10px}
+.prow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.prow .nm{font-weight:700;font-size:18px;margin-right:auto}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--mut);font-weight:600}
+.tag.m{background:var(--red);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button .o{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-size:13px;margin-right:6px}
+.sec{margin:22px 0 10px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:140px;padding-top:18px}
+.bars div{flex:1;background:var(--green);border-radius:4px 4px 0 0;position:relative;min-height:2px}
+.bars div:last-child{background:var(--red)}
+.bars span{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--mut);white-space:nowrap}
+table.gl{width:100%;border-collapse:collapse;font-size:15px}
+table.gl td,table.gl th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+/* camera */
+#cam{position:fixed;right:12px;bottom:12px;width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px #0007;z-index:20}
+#cam.min{width:220px}#cam.min .cambody{display:none}
+.camhead{display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px}
+.camhead b{margin-right:auto}.camhead button{min-height:36px;padding:4px 12px}
+#camState{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--card2)}
+#camState.ok{background:var(--green);color:#fff}#camState.mv{background:#e0a100;color:#111}
+.camwrap{position:relative;background:#000;aspect-ratio:16/9;touch-action:none}
+.camwrap video,.camwrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.camwrap canvas{cursor:crosshair}
+.cambody{padding:12px 14px;display:grid;gap:10px}
+.cambody label{display:flex;gap:8px;align-items:center}
+.cambody input[type=range]{flex:1}
+/* modal + toast */
+#modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:40;padding:16px}
+#modal .box{background:var(--card);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto;display:grid;gap:14px}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);font:800 clamp(56px,12vw,120px)/1 "Barlow Condensed",sans-serif;color:#fff;background:var(--red);padding:10px 34px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:50}
+#toast.show{opacity:1}#toast.sm{font-size:34px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <button class="logo" data-act="nav" data-v="home" aria-label="Start"><svg width="28" height="28" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9.5" fill="#f2ecdf"/><circle r="7" fill="#12864a"/><circle r="4.5" fill="#f2ecdf"/><circle r="2.2" fill="#d4252b"/></svg>Oche</button>
+  <nav id="nav">
+    <button data-act="nav" data-v="game" id="navGame">Spiel</button>
+    <button data-act="nav" data-v="setup">Neues Spiel</button>
+    <button data-act="nav" data-v="profiles">Profile</button>
+    <button data-act="nav" data-v="stats">Statistik</button>
+    <button data-act="camOpen">Kamera</button>
+  </nav>
+</div></header>
+<main id="main" class="wrap"><p>Lädt…</p></main>
+
+<aside id="cam" hidden>
+  <div class="camhead"><b>Kamera</b><span id="camState">aus</span><button data-act="camMin" aria-label="Minimieren">–</button><button data-act="camClose" aria-label="Schließen">×</button></div>
+  <div class="camwrap" id="camWrap"><video id="vid" playsinline muted></video><canvas id="ov"></canvas></div>
+  <div class="cambody">
+    <p id="camMsg" class="mut" style="margin:0">Kamera auf die Scheibe richten (möglichst frontal, leicht schräg von oben oder unten) und starten.</p>
+    <div class="row"><button class="pri" data-act="camStart" id="camStartBtn">Kamera starten</button><select id="camSel" aria-label="Kamera wählen"><option value="">Standardkamera</option></select></div>
+    <div class="row"><button data-act="calib">Kalibrieren</button><button data-act="camRef">Referenz neu</button><button data-act="takeout">Darts gezogen</button></div>
+    <label><input type="checkbox" id="camAuto" checked> Erkannte Würfe automatisch eintragen</label>
+    <label>Schwelle <input type="range" id="camSens" min="12" max="60" value="28"><span id="camSensV">28</span></label>
+    <p class="mut" style="margin:0;font-size:14px">Erkennung mit einer Kamera ist eine Schätzung. Falsch erkannt? „Rückgängig“ und auf der Scheibe richtig antippen.</p>
+  </div>
+</aside>
+<div id="modal" hidden></div>
+<div id="toast"></div>
+
+<script>
+{
+/* ---------- Grunddaten ---------- */
+const SEG=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const RB={bi:6.35,bo:15.9,ti:99,to:107,di:162,do:170};
+const CR=[20,19,18,17,16,15,25];
+const BOARDPTS=[[0,-170],[170,0],[0,170],[-170,0]];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-5);
+const f1=n=>isFinite(n)?n.toFixed(1).replace('.',','):'–';
+const KEY='oche.v1',CURK='oche.cur';
+const hot=window.claude?.hot;
+
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.profiles))return Object.assign({games:[],cal:null,settings:{}},d)}catch(e){}return{profiles:[],games:[],cal:null,settings:{}}}
+function loadCur(){try{return JSON.parse(localStorage.getItem(CURK))}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+function saveCur(){try{cur?localStorage.setItem(CURK,JSON.stringify(cur)):localStorage.removeItem(CURK)}catch(e){}}
+
+let db=load(),cur=loadCur(),view='home',setup=null,padMod=1,statId=null;
+const prof=id=>db.profiles.find(p=>p.id===id);
+const pname=id=>prof(id)?.name||'Spieler';
+const mainP=()=>db.profiles.find(p=>p.main);
+
+/* ---------- Darts ---------- */
+const dval=d=>d.s*d.m;
+function dlabel(d){if(!d||!d.m)return 'Miss';if(d.s===25)return d.m===2?'Bull':'25';return (d.m===3?'T':d.m===2?'D':'')+d.s}
+function scoreAt(x,y){const r=Math.hypot(x,y);if(r<=RB.bi)return{s:25,m:2};if(r<=RB.bo)return{s:25,m:1};if(r>RB.do)return{s:0,m:0};
+  const a=((Math.atan2(y,x)*180/Math.PI+90)+9+720)%360;const s=SEG[Math.floor(a/18)%20];
+  return{s,m:r>=RB.di?2:(r>=RB.ti&&r<=RB.to)?3:1}}
+
+/* ---------- Spiel-Engine (alles wird aus der Dart-Liste nachgerechnet -> sauberes Undo) ---------- */
+function replay(g){
+  const c=g.cfg,n=c.players.length;
+  const P=c.players.map(id=>({id,name:pname(id),legs:0,last:null,st:{darts:0,pts:0,f9p:0,f9d:0,t100:0,t140:0,t180:0,hiCo:0,hiTurn:0,coAtt:0,coHit:0,marks:0,bestLeg:0}}));
+  const s={P,cur:0,starter:0,leg:1,turn:[],done:false,winner:null,hist:[],tStart:0,tMarks:0};
+  const resetLeg=()=>P.forEach(p=>{p.score=c.start;p.inOk=c.inRule==='straight';p.marks=Object.fromEntries(CR.map(k=>[k,0]));p.cp=0;p.target=1;p.ld=0});
+  resetLeg();s.tStart=P[0].score;
+  const endTurn=(bust,won)=>{
+    const p=P[s.cur],k=s.turn.length;
+    let pts=0;
+    if(c.mode==='x01'){pts=bust?0:s.tStart-p.score;p.st.pts+=pts;
+      if(p.ld-k<9){p.st.f9p+=pts;p.st.f9d+=k}
+      if(pts===180)p.st.t180++;else if(pts>=140)p.st.t140++;else if(pts>=100)p.st.t100++;
+      p.st.hiTurn=Math.max(p.st.hiTurn,pts)}
+    else pts=s.tMarks;
+    p.last={darts:s.turn.slice(),pts,bust};
+    s.hist.push({pi:s.cur,darts:s.turn.slice(),pts,bust,won,leg:s.leg});
+    if(won){p.legs++;if(!p.st.bestLeg||p.ld<p.st.bestLeg)p.st.bestLeg=p.ld;
+      if(p.legs>=c.legs){s.done=true;s.winner=s.cur}
+      else{s.leg++;s.starter=(s.starter+1)%n;resetLeg();s.cur=s.starter}}
+    else s.cur=(s.cur+1)%n;
+    s.turn=[];s.tMarks=0;s.tStart=P[s.cur].score};
+  for(const d of g.darts){
+    if(s.done)break;
+    const p=P[s.cur];s.turn.push(d);p.st.darts++;p.ld++;
+    if(c.mode==='x01'){
+      let v=dval(d);
+      if(!p.inOk){if(c.inRule==='double'?d.m===2:d.m>=2)p.inOk=true;else v=0}
+      if(c.outRule==='double'&&p.inOk&&(p.score===50||(p.score<=40&&p.score%2===0)))p.st.coAtt++;
+      const ns=p.score-v,okOut=c.outRule==='straight'||(c.outRule==='double'?d.m===2:d.m>=2);
+      if(ns<0||(ns===0&&!okOut)||(ns===1&&c.outRule!=='straight')){p.score=s.tStart;endTurn(true,false);continue}
+      p.score=ns;
+      if(ns===0){if(c.outRule==='double')p.st.coHit++;p.st.hiCo=Math.max(p.st.hiCo,s.tStart);endTurn(false,true);continue}
+    }else if(c.mode==='cricket'){
+      if(CR.includes(d.s))for(let i=0;i<d.m;i++){
+        if(p.marks[d.s]<3){p.marks[d.s]++;p.st.marks++;s.tMarks++}
+        else if(c.cricketPts&&P.some(o=>o!==p&&o.marks[d.s]<3)){p.cp+=d.s;p.st.marks++;s.tMarks++}}
+      if(CR.every(k=>p.marks[k]>=3)&&P.every(o=>o===p||p.cp>=o.cp)){endTurn(false,true);continue}
+    }else{
+      const tv=p.target===21?25:p.target;
+      if(d.m&&d.s===tv){s.tMarks++;p.target+=(c.atcMulti&&tv!==25)?d.m:1;if(p.target>21&&tv!==25)p.target=21;if(tv===25)p.target=22}
+      if(p.target>21){endTurn(false,true);continue}
+    }
+    if(s.turn.length===3)endTurn(false,false);
+  }
+  return s}
+
+/* ---------- Checkout-Wege ---------- */
+const OPTS=[];for(let x=1;x<=20;x++)for(const m of[1,2,3])OPTS.push({s:x,m});OPTS.push({s:25,m:1},{s:25,m:2});
+const DP=[20,16,18,12,10,8,14,6,4,2,19,17,15,13,11,9,7,5,3,1,25];
+const RC={};
+function dcost(d,last,out){
+  if(last){if(out==='straight')return d.m===1?(d.s===25?.8:0):d.m===2?.4:.6;if(d.m===2)return DP.indexOf(d.s)*.25;return 4}
+  if(d.m===3)return 1.5+(20-d.s)*.06+(d.s<15?.6:0);if(d.m===1)return d.s===25?2.6:1+(20-d.s)*.02;return d.s===25?3.2:3}
+function route(rem,k,out){
+  const key=rem+'|'+k+'|'+out;if(key in RC)return RC[key];
+  if(rem<1||rem>180||k<1)return RC[key]=null;
+  const L=OPTS.filter(d=>out==='straight'||(out==='double'?d.m===2:d.m>=2));
+  const ok=r=>out==='straight'?r>=1:r>=2;
+  let best=null,bc=1e9;
+  for(let n=1;n<=k&&!best;n++){
+    if(n===1)for(const d of L){if(dval(d)===rem){const c=dcost(d,1,out);if(c<bc){bc=c;best=[d]}}}
+    if(n===2)for(const a of OPTS){const r=rem-dval(a);if(!ok(r))continue;for(const d of L)if(dval(d)===r){const c=dcost(a,0)+dcost(d,1,out);if(c<bc){bc=c;best=[a,d]}}}
+    if(n===3)for(const a of OPTS){const r1=rem-dval(a);if(!ok(r1))continue;for(const b of OPTS){const r=r1-dval(b);if(!ok(r))continue;for(const d of L)if(dval(d)===r){const c=dcost(a,0)+dcost(b,0)+dcost(d,1,out);if(c<bc){bc=c;best=[a,b,d]}}}}
+  }
+  return RC[key]=best}
+
+/* ---------- Dartscheibe (SVG) ---------- */
+const P2=(r,a)=>{const t=(a-90)*Math.PI/180;return[(r*Math.cos(t)).toFixed(2),(r*Math.sin(t)).toFixed(2)]};
+function sector(r1,r2,a1,a2){const[a,b]=P2(r2,a1),[c,d]=P2(r2,a2),[e,f]=P2(r1,a2),[g,h]=P2(r1,a1);return`M${a} ${b}A${r2} ${r2} 0 0 1 ${c} ${d}L${e} ${f}A${r1} ${r1} 0 0 0 ${g} ${h}Z`}
+let BOARD_CORE='';
+{let o='';SEG.forEach((n,i)=>{const a1=i*18-9,a2=a1+18,dk=i%2===0,sc=dk?'var(--b1)':'var(--b2)',rc=dk?'var(--red)':'var(--green)';
+  o+=`<path d="${sector(RB.to,RB.di,a1,a2)}" fill="${sc}"/><path d="${sector(RB.bo,RB.ti,a1,a2)}" fill="${sc}"/><path d="${sector(RB.di,RB.do,a1,a2)}" fill="${rc}"/><path d="${sector(RB.ti,RB.to,a1,a2)}" fill="${rc}"/>`;
+  const[x,y]=P2(187,i*18);o+=`<text x="${x}" y="${y}">${n}</text>`});
+ BOARD_CORE=`<circle r="204" fill="var(--b0)"/>${o}<circle r="${RB.bo}" fill="var(--green)" stroke="var(--wire)" stroke-width=".7"/><circle r="${RB.bi}" fill="var(--red)"/>`}
+function boardSVG(id,marks=[],tap=false){
+  const mk=marks.filter(m=>m.pt).map(m=>`<circle class="mk${m.old?' old':''}" cx="${m.pt[0].toFixed(1)}" cy="${m.pt[1].toFixed(1)}" r="6"/>`).join('');
+  return`<svg class="board${tap?' tap':''}" id="${id}" viewBox="-206 -206 412 412" role="img" aria-label="Dartscheibe${tap?', antippen um Wurf einzutragen':''}">${BOARD_CORE}${mk}</svg>`}
+function svgPt(svg,e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return[q.x,q.y]}
+
+/* ---------- UI-Helfer ---------- */
+let toastT;
+function toast(t,small){const el=$('#toast');el.textContent=t;el.classList.toggle('sm',!!small);el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),small?1100:1400)}
+function speak(t){if(!db.settings.voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';speechSynthesis.speak(u)}catch(e){}}
+let modalRes=null;
+function modal(html){const m=$('#modal');m.innerHTML=`<div class="box" role="dialog" aria-modal="true">${html}</div>`;m.hidden=false;const f=m.querySelector('input,textarea,button.pri');f&&f.focus()}
+function closeModal(v){$('#modal').hidden=true;$('#modal').innerHTML='';const r=modalRes;modalRes=null;r&&r(v)}
+function ask(msg,ok='OK'){return new Promise(res=>{modalRes=res;modal(`<h3>${esc(msg)}</h3><div class="row"><button class="pri" data-act="mOk">${esc(ok)}</button><button data-act="mCancel">Abbrechen</button></div>`)})}
+function askText(title,val=''){return new Promise(res=>{modalRes=res;modal(`<h3>${esc(title)}</h3><input type="text" id="mIn" value="${esc(val)}" maxlength="24"><div class="row"><button class="pri" data-act="mOkText">OK</button><button data-act="mCancel">Abbrechen</button></div>`)})}
+
+function go(v){view=v;render();window.scrollTo(0,0)}
+function render(){
+  document.querySelectorAll('#nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  $('#navGame').hidden=!cur;
+  if(!db.profiles.length)view='onboard';
+  if(view==='game'&&!cur)view='home';
+  const m=$('#main');
+  m.innerHTML=({onboard:vOnboard,home:vHome,setup:vSetup,game:vGame,profiles:vProfiles,stats:vStats})[view]();
+  if(view==='game')afterGame();
+}
+
+/* ---------- Ansichten ---------- */
+function vOnboard(){return`<div class="hero"><div>${boardSVG('hb')}</div><div class="acts">
+  <h1>Willkommen am Oche</h1><p>Lege zuerst dein Hauptprofil an. Alle deine Spiele und Statistiken werden darauf gezählt. Gäste kannst du später hinzufügen.</p>
+  <input type="text" id="obName" placeholder="Dein Name" maxlength="24" aria-label="Dein Name"><button class="pri" data-act="obCreate">Profil anlegen</button></div></div>`}
+
+function vHome(){
+  const me=mainP(),st=me?profStats(me.id):null;
+  return`<div class="hero"><div>${boardSVG('hb')}</div><div class="acts">
+    <h1>${me?'Moin, '+esc(me.name):'Oche'}</h1>
+    <p class="mut" style="margin:0 0 6px">Dart-Scorer für bis zu 4 Spieler – mit Kamera-Erkennung, Checkout-Hilfe und Statistik.</p>
+    ${cur?`<button class="pri" data-act="nav" data-v="game">Spiel fortsetzen · ${esc(modeName(cur.cfg))}</button>`:''}
+    <button class="${cur?'':'pri'}" data-act="nav" data-v="setup">Neues Spiel</button>
+    <button data-act="nav" data-v="profiles">Profile & Gäste</button>
+    <button data-act="nav" data-v="stats">Statistik</button>
+    <button data-act="camOpen">Kamera einrichten</button>
+  </div></div>
+  ${st?`<h2 class="sec">Deine Zahlen</h2>${kpis(st)}`:''}`}
+
+function modeName(c){if(c.mode==='cricket')return 'Cricket'+(c.cricketPts?'':' (ohne Punkte)');if(c.mode==='atc')return 'Around the Clock';
+  const io=(c.inRule!=='straight'?(c.inRule==='double'?'Double':'Master')+' In · ':'')+(c.outRule==='straight'?'Straight Out':(c.outRule==='double'?'Double':'Master')+' Out');return c.start+' · '+io}
+
+function vSetup(){
+  if(!setup){setup=Object.assign({game:'501',start:501,inRule:'straight',outRule:'double',legs:1,cricketPts:true,atcMulti:false,players:[]},db.settings.lastSetup||{});
+    setup.players=setup.players.filter(id=>prof(id));if(!setup.players.length&&mainP())setup.players=[mainP().id]}
+  const S=setup;
+  const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-act="set" data-k="${k}" data-v="${v}" class="${String(S[k])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
+  const isX=!['cricket','atc'].includes(S.game);
+  return`<h1>Neues Spiel</h1>
+  <div class="grid2" style="margin-top:18px"><div>
+    <h3 class="sec">Modus</h3>${seg('game',[['501','501'],['301','301'],['701','701'],['x01c','X01 frei'],['cricket','Cricket'],['atc','Around the Clock']])}
+    ${S.game==='x01c'?`<div class="row" style="margin-top:10px"><label for="stIn">Startpunkte</label><input type="number" id="stIn" min="11" max="9999" value="${S.start}" style="width:120px"></div>`:''}
+    ${isX?`<h3 class="sec">Einstieg</h3>${seg('inRule',[['straight','Straight In'],['double','Double In'],['master','Master In']])}
+    <h3 class="sec">Finish</h3>${seg('outRule',[['double','Double Out'],['straight','Straight Out'],['master','Master Out']])}`:''}
+    ${S.game==='cricket'?`<h3 class="sec">Variante</h3>${seg('cricketPts',[['true','Mit Punkten'],['false','Nur schließen']])}`:''}
+    ${S.game==='atc'?`<h3 class="sec">Variante</h3>${seg('atcMulti',[['false','Jedes Feld einmal'],['true','Double/Triple springen weiter']])}`:''}
+    <h3 class="sec">Länge (First to)</h3>${seg('legs',[[1,'1 Leg'],[2,'2 Legs'],[3,'3 Legs'],[4,'4 Legs'],[5,'5 Legs'],[7,'7 Legs']])}
+  </div><div>
+    <h3 class="sec">Spieler (max. 4, Reihenfolge = Wurfreihenfolge)</h3>
+    <div class="chips">${db.profiles.map(p=>{const i=S.players.indexOf(p.id);return`<button data-act="togP" data-id="${p.id}" class="${i>=0?'on':''}">${i>=0?`<span class="o">${i+1}</span>`:''}${esc(p.name)}${p.guest?' <span class="tag">Gast</span>':''}</button>`}).join('')}</div>
+    <div class="row" style="margin-top:10px"><button data-act="shuffle" ${S.players.length<2?'disabled':''}>Reihenfolge mischen</button></div>
+    <div class="row" style="margin-top:14px"><input type="text" id="gName" placeholder="Name des Gasts" maxlength="24" aria-label="Name des Gasts"><button data-act="addGuest">Gast hinzufügen</button></div>
+    <div class="card" style="margin-top:22px"><p style="margin:0 0 12px"><b>${esc(modeName(cfgFromSetup()))}</b> · First to ${S.legs} · ${S.players.length} Spieler</p>
+      <button class="pri" data-act="start" style="width:100%;min-height:56px;font-size:20px" ${S.players.length?'':'disabled'}>Spiel starten</button></div>
+  </div></div>`}
+
+function cfgFromSetup(){const S=setup,mode=S.game==='cricket'?'cricket':S.game==='atc'?'atc':'x01';
+  const start=S.game==='x01c'?Math.max(11,Math.min(9999,parseInt(S.start)||501)):(+S.game||501);
+  return{mode,start,inRule:S.inRule,outRule:S.outRule,legs:+S.legs,cricketPts:S.cricketPts===true||S.cricketPts==='true',atcMulti:S.atcMulti===true||S.atcMulti==='true',players:S.players.slice()}}
+
+function vGame(){
+  const s=replay(cur),c=cur.cfg,p=s.P[s.cur];
+  const legDots=pl=>c.legs>1?`<span class="legs">${Array.from({length:c.legs},(_,i)=>`<i class="${i<pl.legs?'w':''}"></i>`).join('')}</span>`:'';
+  let cards='';
+  if(c.mode==='cricket'){
+    cards=`<div class="card" style="margin-bottom:14px;padding:8px"><table class="ct"><thead><tr><th></th>${s.P.map((q,i)=>`<th class="${i===s.cur?'ac':''}">${esc(q.name)} ${legDots(q)}</th>`).join('')}</tr></thead><tbody>
+      ${CR.map(k=>`<tr class="${s.P.every(q=>q.marks[k]>=3)?'closed':''}"><td class="n">${k===25?'Bull':k}</td>${s.P.map((q,i)=>`<td class="${i===s.cur?'ac':''}">${markSVG(q.marks[k])}</td>`).join('')}</tr>`).join('')}
+      <tr><td class="n">Pkt</td>${s.P.map((q,i)=>`<td class="${i===s.cur?'ac':''}" style="font-size:30px">${q.cp}</td>`).join('')}</tr>
+      <tr><td class="n" style="font-size:16px">MPR</td>${s.P.map((q,i)=>`<td class="${i===s.cur?'ac':''}" style="font-size:18px">${q.st.darts?f1(q.st.marks/q.st.darts*3):'–'}</td>`).join('')}</tr></tbody></table></div>`;
+  }else{
+    cards=`<div class="players">${s.P.map((q,i)=>{
+      const big=c.mode==='x01'?q.score:(q.target>21?'✓':q.target===21?'Bull':q.target);
+      const avg=q.st.darts?(c.mode==='x01'?'Ø '+f1(q.st.pts/q.st.darts*3):q.st.darts+' Darts'):'Ø –';
+      const last=q.last?(q.last.bust?'Bust':c.mode==='x01'?'Letzte '+q.last.pts:''):'';
+      return`<div class="pl ${i===s.cur&&!s.done?'act':''}"><div class="pn"><span>${esc(q.name)}</span>${legDots(q)}</div>
+        <div class="ps num">${c.mode==='atc'&&q.target<=21?'<span style="font-size:.4em;color:var(--mut)">Ziel </span>':''}${big}</div>
+        <div class="pm">${avg}${last?' · '+last:''}${c.mode==='x01'&&!q.inOk?' · noch nicht drin':''}</div></div>`}).join('')}</div>`}
+  // aktueller Wurf
+  const shown=s.turn.length?s.turn:[];
+  const turnSum=c.mode==='x01'?(s.tStart-p.score):s.tMarks;
+  let co='';
+  if(c.mode==='x01'&&p.inOk&&!s.done){const r=route(p.score,3-s.turn.length,c.outRule);if(r&&p.score<=170)co='Checkout: '+r.map(dlabel).join(' · ')}
+  if(c.mode==='atc')co='Triff: '+(p.target===21?'Bull':p.target);
+  const prevH=s.hist[s.hist.length-1];
+  const marks=s.turn.length?s.turn:(prevH?prevH.darts.map(d=>({...d,old:true})):[]);
+  return`<div class="ghead"><div><h2>${esc(modeName(c))}</h2><span class="mut">First to ${c.legs} · Leg ${s.leg}</span></div>
+    <div class="row"><button data-act="camOpen">Kamera</button><button data-act="voice" class="${db.settings.voice?'on':''}" aria-pressed="${!!db.settings.voice}">Ansage</button><button data-act="quit">Abbrechen</button></div></div>
+  <div class="grid2"><div>${cards}
+    <div class="turn"><div class="top"><h3>${esc(p.name)} ist dran</h3><span>${c.mode==='x01'?'Rest '+p.score:c.mode==='cricket'?p.cp+' Punkte':''}</span></div>
+      <div class="slots">${[0,1,2].map(i=>`<div class="slot ${shown[i]?'f':''}">${shown[i]?dlabel(shown[i]):'–'}</div>`).join('')}<div class="slot sum">${turnSum}${c.mode!=='x01'?'<span style="font-size:14px"> Treffer</span>':''}</div></div>
+      <div class="co">${esc(co)}</div></div>
+    ${c.mode==='x01'?matchTable(s):''}
+  </div><div>
+    <div class="inpbar"><div class="seg"><button data-act="inMode" data-v="board" class="${inMode()==='board'?'on':''}">Scheibe</button><button data-act="inMode" data-v="pad" class="${inMode()==='pad'?'on':''}">Zahlen</button></div>
+      <span class="grow"></span><button data-act="undo" ${cur.darts.length?'':'disabled'}>Rückgängig</button></div>
+    ${inMode()==='board'?`<div class="boardbox">${boardSVG('gb',marks,true)}</div>`:padHTML()}
+    <div class="inpbar"><button data-act="miss" class="grow">Miss (daneben)</button><button data-act="restMiss" class="grow" ${s.turn.length?'':'disabled'}>Aufnahme beenden</button></div>
+  </div></div>`}
+
+function inMode(){return db.settings.inMode||'board'}
+function padHTML(){return`<div class="seg" style="margin-bottom:8px"><button data-act="mod" data-v="2" class="${padMod===2?'on':''}" style="flex:1">Double</button><button data-act="mod" data-v="3" class="${padMod===3?'on':''}" style="flex:1">Triple</button></div>
+  <div class="pad">${Array.from({length:20},(_,i)=>`<button data-act="pad" data-v="${i+1}">${padMod===3?'T':padMod===2?'D':''}${i+1}</button>`).join('')}
+  <button data-act="pad" data-v="25" style="grid-column:span 5" ${padMod===3?'disabled':''}>${padMod===2?'Bull (50)':'Single Bull (25)'}</button></div>`}
+function markSVG(n){if(!n)return'';const l=`<line x1="7" y1="21" x2="21" y2="7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`,l2=`<line x1="7" y1="7" x2="21" y2="21" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`;
+  return`<svg viewBox="0 0 28 28" aria-label="${Math.min(n,3)} Treffer">${l}${n>=2?l2:''}${n>=3?'<circle cx="14" cy="14" r="12" fill="none" stroke="var(--green)" stroke-width="3"/>':''}</svg>`}
+function matchTable(s){return`<div class="card" style="padding:8px 12px"><table class="gl"><thead><tr><th>Spieler</th><th>Ø</th><th>First 9</th><th>100+</th><th>180</th><th>Bestes Finish</th></tr></thead><tbody>
+  ${s.P.map(q=>`<tr><td>${esc(q.name)}</td><td>${q.st.darts?f1(q.st.pts/q.st.darts*3):'–'}</td><td>${q.st.f9d?f1(q.st.f9p/q.st.f9d*3):'–'}</td><td>${q.st.t100+q.st.t140+q.st.t180}</td><td>${q.st.t180}</td><td>${q.st.hiCo||'–'}</td></tr>`).join('')}</tbody></table></div>`}
+
+function afterGame(){
+  const svg=$('#gb');
+  if(svg)svg.addEventListener('pointerup',e=>{const[x,y]=svgPt(svg,e);const d=scoreAt(x,y);addDart({...d,pt:[+x.toFixed(1),+y.toFixed(1)]})});
+  const s=replay(cur);
+  if(s.done&&$('#modal').hidden)endModal(s);
+}
+
+function vProfiles(){
+  return`<h1>Profile</h1><p class="mut">Das Hauptprofil bist du. Gäste bekommen ebenfalls ein Profil – ihre Spiele werden auch gespeichert.</p>
+  <div class="row" style="margin:16px 0"><input type="text" id="npName" placeholder="Name" maxlength="24" aria-label="Name"><label class="row"><input type="checkbox" id="npGuest" checked style="width:22px;height:22px"> Gast</label><button class="pri" data-act="addProf">Profil anlegen</button></div>
+  <div class="plist">${db.profiles.map(p=>{const st=profStats(p.id);return`<div class="prow"><span class="nm">${esc(p.name)} ${p.main?'<span class="tag m">Hauptprofil</span>':p.guest?'<span class="tag">Gast</span>':''}</span>
+    <span class="mut">${st.games} Spiele · Ø ${f1(st.avg)}</span>
+    <button data-act="statP" data-id="${p.id}">Statistik</button><button data-act="renProf" data-id="${p.id}">Umbenennen</button>
+    ${p.main?'':`<button data-act="mainProf" data-id="${p.id}">Als Hauptprofil</button><button data-act="delProf" data-id="${p.id}">Löschen</button>`}</div>`}).join('')}</div>
+  <h3 class="sec">Daten sichern</h3><p class="mut">Alles wird nur in diesem Browser gespeichert. Sichere es ab und zu als Text.</p>
+  <div class="row"><button data-act="export">Daten exportieren</button><button data-act="import">Daten importieren</button></div>`}
+
+function vStats(){
+  if(!statId||!prof(statId))statId=mainP()?.id||db.profiles[0]?.id;
+  const p=prof(statId),st=profStats(statId);
+  const G=db.games.filter(g=>g.players.some(q=>q.id===statId)).slice(-30).reverse();
+  const tr=st.trend.slice(-20),mx=Math.max(1,...tr.map(t=>t.avg));
+  return`<h1>Statistik</h1>
+  <div class="chips" style="margin:16px 0">${db.profiles.map(q=>`<button data-act="statP" data-id="${q.id}" class="${q.id===statId?'on':''}">${esc(q.name)}</button>`).join('')}</div>
+  <h2 class="sec">${esc(p.name)}</h2>${kpis(st)}
+  <div class="grid2" style="margin-top:20px">
+   <div class="card"><h3>X01-Average der letzten Spiele</h3>${tr.length?`<div class="bars">${tr.map(t=>`<div style="height:${(t.avg/mx*100).toFixed(1)}%" title="${f1(t.avg)}"><span>${f1(t.avg)}</span></div>`).join('')}</div><p class="mut" style="margin:6px 0 0;font-size:14px">Rot = letztes Spiel</p>`:'<p class="mut">Noch keine X01-Spiele.</p>'}</div>
+   <div class="card"><h3>Weitere Werte</h3><table class="gl"><tbody>
+    <tr><td>Siege (Mehrspieler)</td><td>${st.wins} / ${st.mp}${st.mp?' ('+Math.round(st.wins/st.mp*100)+' %)':''}</td></tr>
+    <tr><td>First-9-Average</td><td>${f1(st.f9)}</td></tr>
+    <tr><td>Checkout-Quote (Double)</td><td>${st.x.coAtt?f1(st.x.coHit/st.x.coAtt*100)+' % ('+st.x.coHit+'/'+st.x.coAtt+')':'–'}</td></tr>
+    <tr><td>Höchste Aufnahme</td><td>${st.x.hiTurn||'–'}</td></tr>
+    <tr><td>Kürzestes Leg</td><td>${st.x.bestLeg?st.x.bestLeg+' Darts':'–'}</td></tr>
+    <tr><td>100+ / 140+ / 180</td><td>${st.x.t100} / ${st.x.t140} / ${st.x.t180}</td></tr>
+    <tr><td>Cricket MPR</td><td>${st.cr.darts?f1(st.cr.marks/st.cr.darts*3):'–'} (${st.cr.games} Spiele)</td></tr>
+    <tr><td>Around the Clock, bestes</td><td>${st.atc.best?st.atc.best+' Darts':'–'}</td></tr></tbody></table></div></div>
+  <h3 class="sec">Letzte Spiele</h3>
+  ${G.length?`<div class="card" style="padding:6px 12px"><table class="gl"><thead><tr><th>Datum</th><th>Modus</th><th>Spieler</th><th>Ergebnis</th><th></th></tr></thead><tbody>${G.map(g=>{const me=g.players.find(q=>q.id===statId);
+    return`<tr><td>${new Date(g.date).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})}</td><td>${esc(modeName(g.cfg))}</td><td>${g.players.map(q=>esc(q.name)+' ('+q.legs+')').join(' – ')}</td>
+    <td>${g.winner===statId?'<b style="color:var(--green)">Sieg</b>':g.winner?'Niederlage':'–'}${g.cfg.mode==='x01'&&me.st.darts?' · Ø '+f1(me.st.pts/me.st.darts*3):''}</td><td><button data-act="delGame" data-id="${g.id}" aria-label="Spiel löschen">×</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="mut">Noch keine Spiele gespeichert.</p>'}`}
+
+function kpis(st){return`<div class="kpis">
+  <div class="kpi hot"><b>${f1(st.avg)}</b><span>3-Dart-Average (X01)</span></div>
+  <div class="kpi"><b>${st.games}</b><span>Spiele</span></div>
+  <div class="kpi"><b>${st.mp?Math.round(st.wins/st.mp*100)+' %':'–'}</b><span>Siegquote</span></div>
+  <div class="kpi"><b>${st.x.hiCo||'–'}</b><span>Höchstes Finish</span></div>
+  <div class="kpi"><b>${st.x.t180}</b><span>180er</span></div>
+  <div class="kpi"><b>${f1(st.bestAvg)}</b><span>Bester Spiel-Ø</span></div></div>`}
+
+function profStats(id){
+  const a={games:0,wins:0,mp:0,avg:NaN,f9:NaN,bestAvg:NaN,trend:[],x:{pts:0,darts:0,f9p:0,f9d:0,t100:0,t140:0,t180:0,hiCo:0,hiTurn:0,coAtt:0,coHit:0,bestLeg:0},cr:{games:0,marks:0,darts:0},atc:{games:0,best:0}};
+  for(const g of db.games){const p=g.players.find(q=>q.id===id);if(!p)continue;a.games++;
+    if(g.players.length>1){a.mp++;if(g.winner===id)a.wins++}
+    const s=p.st;
+    if(g.cfg.mode==='x01'){const X=a.x;for(const k of['pts','darts','f9p','f9d','t100','t140','t180','coAtt','coHit'])X[k]+=s[k];
+      X.hiCo=Math.max(X.hiCo,s.hiCo);X.hiTurn=Math.max(X.hiTurn,s.hiTurn);if(s.bestLeg&&(!X.bestLeg||s.bestLeg<X.bestLeg))X.bestLeg=s.bestLeg;
+      if(s.darts){const v=s.pts/s.darts*3;a.trend.push({avg:v,date:g.date});if(!(a.bestAvg>=v))a.bestAvg=v}}
+    else if(g.cfg.mode==='cricket'){a.cr.games++;a.cr.marks+=s.marks;a.cr.darts+=s.darts}
+    else{a.atc.games++;if(g.winner===id||g.players.length===1){if(p.legs&&(!a.atc.best||s.bestLeg<a.atc.best))a.atc.best=s.bestLeg}}}
+  if(a.x.darts)a.avg=a.x.pts/a.x.darts*3;if(a.x.f9d)a.f9=a.x.f9p/a.x.f9d*3;
+  return a}
+
+/* ---------- Spielaktionen ---------- */
+function addDart(d){
+  if(!cur)return;const before=replay(cur);if(before.done)return;
+  cur.darts.push({s:d.s,m:d.m,...(d.pt?{pt:d.pt}:{}),...(d.auto?{auto:1}:{})});saveCur();
+  const after=replay(cur);
+  if(after.hist.length>before.hist.length){const h=after.hist[after.hist.length-1],c=cur.cfg;
+    camTurnOver();
+    if(h.won){toast(after.done?'Game shot!':'Leg!');speak(after.done?'Game shot and the match':'Game shot')}
+    else if(h.bust){toast('Bust');speak('Bust')}
+    else if(c.mode==='x01'){toast(String(h.pts));speak(String(h.pts))}
+  }else if(d.auto)toast(dlabel(d),true);
+  render()}
+function undo(){if(!cur||!cur.darts.length)return;cur.darts.pop();saveCur();closeModalSilent();render()}
+function closeModalSilent(){modalRes=null;$('#modal').hidden=true;$('#modal').innerHTML=''}
+function endModal(s){
+  const w=s.P[s.winner],c=cur.cfg;
+  modal(`<h2>${esc(w.name)} gewinnt!</h2><p class="mut" style="margin:0">${esc(modeName(c))} · ${s.P.map(q=>esc(q.name)+' '+q.legs).join(' : ')}</p>
+  <table class="gl"><thead><tr><th>Spieler</th><th>${c.mode==='x01'?'Ø':c.mode==='cricket'?'MPR':'Darts'}</th>${c.mode==='x01'?'<th>First 9</th><th>Bestes Finish</th><th>180</th>':''}</tr></thead><tbody>
+  ${s.P.map(q=>`<tr><td>${esc(q.name)}</td><td>${c.mode==='x01'?f1(q.st.pts/q.st.darts*3):c.mode==='cricket'?f1(q.st.marks/q.st.darts*3):q.st.darts}</td>${c.mode==='x01'?`<td>${q.st.f9d?f1(q.st.f9p/q.st.f9d*3):'–'}</td><td>${q.st.hiCo||'–'}</td><td>${q.st.t180}</td>`:''}</tr>`).join('')}</tbody></table>
+  <div class="row"><button class="pri" data-act="rematch">Speichern & Revanche</button><button data-act="saveEnd">Speichern & beenden</button><button data-act="undo">Letzten Dart zurück</button></div>`)}
+function finishMatch(){const s=replay(cur);
+  db.games.push({id:cur.id,date:Date.now(),cfg:cur.cfg,winner:s.done?cur.cfg.players[s.winner]:null,players:s.P.map(p=>({id:p.id,name:p.name,legs:p.legs,st:p.st}))});save()}
+function startGame(cfg){cur={id:uid(),cfg,darts:[],started:Date.now()};saveCur();wake();if(cam.on){cam.await=false;cam.ref=null}go('game')}
+let wl=null;async function wake(){try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
+
+/* ---------- Ereignisse ---------- */
+const A={
+  nav:d=>{if(d.v==='setup')setup=null;go(d.v)},
+  obCreate:()=>{const n=$('#obName').value.trim();if(!n)return $('#obName').focus();db.profiles.push({id:uid(),name:n,main:true,guest:false,created:Date.now()});save();go('home')},
+  set:d=>{let v=d.v;if(d.k==='legs')v=+v;setup[d.k]=v;if(d.k==='game'&&v!=='x01c'&&!['cricket','atc'].includes(v))setup.start=+v;render()},
+  togP:d=>{const P=setup.players,i=P.indexOf(d.id);if(i>=0)P.splice(i,1);else if(P.length<4)P.push(d.id);else toast('Max. 4 Spieler',true);render()},
+  shuffle:()=>{const P=setup.players;for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}render()},
+  addGuest:()=>{const n=$('#gName').value.trim();if(!n)return $('#gName').focus();const p={id:uid(),name:n,guest:true,main:false,created:Date.now()};db.profiles.push(p);save();if(setup.players.length<4)setup.players.push(p.id);render()},
+  start:async()=>{if(cur&&!await ask('Laufendes Spiel verwerfen und neu starten?','Neu starten'))return;
+    const cfg=cfgFromSetup();db.settings.lastSetup={...setup};save();startGame(cfg)},
+  inMode:d=>{db.settings.inMode=d.v;save();render()},
+  mod:d=>{padMod=padMod===+d.v?1:+d.v;render()},
+  pad:d=>{const s=+d.v,m=s===25?Math.min(padMod,2):padMod;padMod=1;addDart({s,m})},
+  miss:()=>addDart({s:0,m:0}),
+  restMiss:()=>{const k=3-replay(cur).turn.length;if(k>=3)return;for(let i=1;i<k;i++)cur.darts.push({s:0,m:0});addDart({s:0,m:0})},
+  undo:()=>undo(),
+  quit:async()=>{if(await ask('Spiel abbrechen? Es wird nicht gespeichert.','Abbrechen bestätigen')){cur=null;saveCur();go('home')}},
+  saveEnd:()=>{finishMatch();cur=null;saveCur();closeModalSilent();statId=mainP()?.id||null;go('stats')},
+  rematch:()=>{finishMatch();const c=cur.cfg;closeModalSilent();startGame({...c,players:c.players.slice(1).concat(c.players[0])})},
+  voice:()=>{db.settings.voice=!db.settings.voice;save();render()},
+  addProf:()=>{const n=$('#npName').value.trim();if(!n)return $('#npName').focus();db.profiles.push({id:uid(),name:n,guest:$('#npGuest').checked,main:false,created:Date.now()});save();render()},
+  renProf:async d=>{const p=prof(d.id);const n=await askText('Neuer Name',p.name);if(n&&n.trim()){p.name=n.trim();for(const g of db.games)for(const q of g.players)if(q.id===p.id)q.name=p.name;save();render()}},
+  mainProf:d=>{db.profiles.forEach(p=>{p.main=p.id===d.id;if(p.main)p.guest=false});save();render()},
+  delProf:async d=>{const p=prof(d.id);if(cur&&cur.cfg.players.includes(d.id))return toast('Spielt gerade',true);
+    if(await ask(`${p.name} löschen? Gespeicherte Spiele bleiben in der Historie der anderen.`,'Löschen')){db.profiles=db.profiles.filter(q=>q.id!==d.id);save();render()}},
+  statP:d=>{statId=d.id;go('stats')},
+  delGame:async d=>{if(await ask('Dieses Spiel aus der Statistik löschen?','Löschen')){db.games=db.games.filter(g=>g.id!==d.id);save();render()}},
+  export:()=>modal(`<h3>Daten exportieren</h3><textarea id="exT" readonly>${esc(JSON.stringify(db))}</textarea><div class="row"><button class="pri" data-act="copyExp">Kopieren</button><button data-act="mCancel">Schließen</button></div>`),
+  copyExp:async()=>{try{await navigator.clipboard.writeText($('#exT').value);toast('Kopiert',true)}catch(e){$('#exT').select();toast('Text markiert – bitte kopieren',true)}},
+  import:()=>modal(`<h3>Daten importieren</h3><p class="mut" style="margin:0">Exportierten Text einfügen. Ersetzt alle aktuellen Daten.</p><textarea id="imT"></textarea><div class="row"><button class="pri" data-act="doImport">Importieren</button><button data-act="mCancel">Abbrechen</button></div>`),
+  doImport:()=>{try{const d=JSON.parse($('#imT').value);if(!Array.isArray(d.profiles)||!Array.isArray(d.games))throw 0;db=Object.assign({games:[],cal:null,settings:{}},d);save();closeModalSilent();toast('Importiert',true);go('home')}catch(e){toast('Ungültige Daten',true)}},
+  mOk:()=>closeModal(true),mCancel:()=>closeModal(false),mOkText:()=>closeModal($('#mIn').value),
+  camOpen:()=>{const c=$('#cam');c.hidden=false;c.classList.remove('min');listCams();drawOverlay()},
+  camMin:()=>$('#cam').classList.toggle('min'),
+  camClose:()=>{camStop();$('#cam').hidden=true},
+  camStart:()=>cam.on?camStop():camStart(),
+  calib:()=>{cam.calib=[];camMsg(CAL_TXT[0]);drawOverlay()},
+  camRef:()=>{cam.ref=null;cam.await=false;setCamState('kalibriert, lernt Referenz…')},
+  takeout:()=>{cam.ref=null;cam.await=false;setCamState('lernt Referenz…')},
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||b.tagName==='svg')return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset,e)}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('#modal').hidden&&modalRes)return closeModal(false);
+  if(e.key==='Enter'&&e.target.id==='mIn')return closeModal(e.target.value);
+  if(e.key==='Enter'&&e.target.id==='obName')return A.obCreate();
+  if(e.key==='Enter'&&e.target.id==='gName')return A.addGuest();
+  if(e.key==='Enter'&&e.target.id==='npName')return A.addProf();
+  if(view==='game'&&e.key==='Backspace'&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();undo()}});
+document.addEventListener('change',e=>{if(e.target.id==='stIn'){setup.start=e.target.value;render()}
+  if(e.target.id==='camSel'&&cam.on)camStart()});
+document.addEventListener('input',e=>{if(e.target.id==='camSens')$('#camSensV').textContent=e.target.value});
+
+/* ---------- Kamera-Erkennung ---------- */
+const CAL_TXT=['Punkt 1/4: Tippe auf die Außenkante des Doppelrings mittig über der 20 (oben).','Punkt 2/4: Außenkante Doppelring mittig an der 6 (rechts).','Punkt 3/4: Außenkante Doppelring mittig an der 3 (unten).','Punkt 4/4: Außenkante Doppelring mittig an der 11 (links).'];
+const cam={on:false,stream:null,W:320,H:180,cx:null,ref:null,prev:null,mask:null,roi:0,h:null,hi:null,state:'',stable:0,await:false,calib:null,timer:null,last:null,drag:-1,drift:0};
+function camMsg(t){$('#camMsg').textContent=t}
+function setCamState(t,cls=''){const e=$('#camState');e.textContent=t;e.className=cls}
+async function listCams(){try{if(!navigator.mediaDevices?.enumerateDevices)return;const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const sel=$('#camSel'),v=sel.value;
+  sel.innerHTML='<option value="">Standardkamera</option>'+ds.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'Kamera '+(i+1))}</option>`).join('');sel.value=v}catch(e){}}
+async function camStart(){
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw{name:'NotSupported'};
+    if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());
+    const id=$('#camSel').value;
+    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{deviceId:{exact:id},width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});
+    cam.stream=st;const v=$('#vid');v.srcObject=st;await v.play();
+    if(!v.videoWidth)await new Promise(r=>v.addEventListener('loadedmetadata',r,{once:true}));
+    $('#camWrap').style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
+    cam.W=320;cam.H=Math.round(320*v.videoHeight/v.videoWidth);
+    const cv=document.createElement('canvas');cv.width=cam.W;cv.height=cam.H;cam.cx=cv.getContext('2d',{willReadFrequently:true});
+    cam.on=true;cam.ref=null;cam.prev=null;cam.await=false;$('#camStartBtn').textContent='Kamera stoppen';
+    listCams();setupH();
+    if(!cam.h){cam.calib=[];camMsg(CAL_TXT[0]);setCamState('Kalibrieren')}else{camMsg('Kalibrierung geladen. Prüfe, ob die Linien auf der Scheibe liegen – Punkte lassen sich verschieben.');setCamState('lernt Referenz…')}
+    clearInterval(cam.timer);cam.timer=setInterval(tick,120);
+  }catch(e){camStop();
+    camMsg(e&&e.name==='NotAllowedError'?'Kamerazugriff verweigert oder in dieser Ansicht gesperrt. Öffne die App direkt im Browser (über HTTPS oder als lokale Datei) und erlaube die Kamera.':'Keine Kamera verfügbar ('+(e&&e.name||'Fehler')+'). In eingebetteten Vorschauen ist die Kamera gesperrt – öffne die App direkt im Browser.')}}
+function camStop(){clearInterval(cam.timer);cam.on=false;if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null;$('#vid').srcObject=null;$('#camStartBtn').textContent='Kamera starten';setCamState('aus')}
+
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];
+  for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
+  const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+function homog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}return[...solve(A,b),1]}
+function ap(H,x,y){const w=H[6]*x+H[7]*y+H[8];return[(H[0]*x+H[1]*y+H[2])/w,(H[3]*x+H[4]*y+H[5])/w]}
+function setupH(){
+  const pts=db.cal?.pts;if(!pts||pts.length!==4){cam.h=cam.hi=null;cam.mask=null;return}
+  cam.h=homog(pts,BOARDPTS);cam.hi=homog(BOARDPTS,pts);
+  if(!cam.on)return;
+  const W=cam.W,H=cam.H,m=new Uint8Array(W*H);let n=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[bx,by]=ap(cam.h,(x+.5)/W,(y+.5)/H);if(Math.hypot(bx,by)<=235){m[y*W+x]=1;n++}}
+  cam.mask=m;cam.roi=Math.max(n,1);cam.ref=null}
+
+function tick(){
+  const v=$('#vid');if(!cam.on||v.readyState<2)return;
+  const W=cam.W,H=cam.H,N=W*H;cam.cx.drawImage(v,0,0,W,H);
+  const d=cam.cx.getImageData(0,0,W,H).data,g=new Uint8Array(N);
+  for(let i=0,j=0;i<N;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  drawOverlay();
+  if(!cam.mask||cam.calib){cam.prev=g;return}
+  const T=+$('#camSens').value,M=cam.mask;
+  let mot=0;if(cam.prev)for(let i=0;i<N;i++)if(M[i]&&Math.abs(g[i]-cam.prev[i])>T)mot++;
+  cam.prev=g;
+  const still=mot<cam.roi*.0012;
+  if(!cam.ref){cam.stable=still?cam.stable+1:0;if(cam.stable>=6){cam.ref=g;cam.state='ready';setCamState('bereit','ok')}return}
+  if(cam.state==='ready'){
+    if(!still){cam.state='move';cam.stable=0;setCamState('Bewegung…','mv')}
+    else if(++cam.drift>60){cam.drift=0;let c=0;for(let i=0;i<N;i++)if(M[i]&&Math.abs(g[i]-cam.ref[i])>T)c++;if(c<cam.roi*.001)cam.ref=g}
+    return}
+  cam.stable=still?cam.stable+1:0;
+  if(cam.stable>=3)analyze(g,T)}
+
+function analyze(g,T){
+  const W=cam.W,H=cam.H,N=W*H,M=cam.mask,m=new Uint8Array(N);let area=0;
+  for(let i=0;i<N;i++)if(M[i]&&Math.abs(g[i]-cam.ref[i])>T){m[i]=1;area++}
+  cam.state='ready';setCamState('bereit','ok');
+  if(area<cam.roi*.0015)return;
+  const live=cur&&!replay(cur).done&&view==='game';
+  if(cam.await||area>cam.roi*.12||!live){cam.ref=g;if(cam.await){cam.await=false;setCamState('Darts gezogen – bereit','ok')}return}
+  const comp=largest(m,W,H);cam.ref=g;
+  if(comp.length<cam.roi*.001)return;
+  const tip=findTip(comp,W);
+  const[bx,by]=ap(cam.h,tip[0]/W,tip[1]/H);
+  cam.last={tip:[tip[0]/W,tip[1]/H],t:Date.now()};
+  const sc=scoreAt(bx,by);
+  if($('#camAuto').checked)addDart({...sc,pt:[+bx.toFixed(1),+by.toFixed(1)],auto:true});
+  else toast('Erkannt: '+dlabel(sc),true)}
+
+function largest(m,W,H){
+  const lab=new Int32Array(m.length),st=new Int32Array(m.length);let best=[],id=0;
+  for(let s=0;s<m.length;s++){if(!m[s]||lab[s])continue;id++;let sp=0,cur2=[];st[sp++]=s;lab[s]=id;
+    while(sp){const p=st[--sp];cur2.push(p);const x=p%W,y=(p/W)|0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const q=ny*W+nx;if(m[q]&&!lab[q]){lab[q]=id;st[sp++]=q}}}
+    if(cur2.length>best.length)best=cur2}
+  return best}
+
+function findTip(px,W){
+  let mx=0,my=0;const n=px.length;for(const p of px){mx+=p%W;my+=(p/W)|0}mx/=n;my/=n;
+  let cxx=0,cyy=0,cxy=0;for(const p of px){const dx=p%W-mx,dy=((p/W)|0)-my;cxx+=dx*dx;cyy+=dy*dy;cxy+=dx*dy}
+  const th=.5*Math.atan2(2*cxy,cxx-cyy),vx=Math.cos(th),vy=Math.sin(th);
+  const T=px.map(p=>{const dx=p%W-mx,dy=((p/W)|0)-my;return[dx*vx+dy*vy,-dx*vy+dy*vx]});
+  let tmin=1e9,tmax=-1e9;for(const[t]of T){if(t<tmin)tmin=t;if(t>tmax)tmax=t}
+  const L=Math.max(tmax-tmin,1);
+  const end=(lo)=>{const sel=T.filter(([t])=>lo?t<tmin+.2*L:t>tmax-.2*L);const us=sel.map(a=>a[1]);const um=us.reduce((a,b)=>a+b,0)/us.length;
+    const sp=Math.sqrt(us.reduce((a,b)=>a+(b-um)**2,0)/us.length);
+    const tipSel=T.filter(([t])=>lo?t<tmin+.04*L:t>tmax-.04*L);const tu=tipSel.reduce((a,b)=>a+b[1],0)/tipSel.length,tt=lo?tmin:tmax;
+    return{sp,x:mx+tt*vx-tu*vy+.5,y:my+tt*vy+tu*vx+.5}};
+  const a=end(true),b=end(false);
+  const ra=Math.hypot(...ap(cam.h,a.x/W,a.y/cam.H)),rb=Math.hypot(...ap(cam.h,b.x/W,b.y/cam.H));
+  if(ra<=172&&rb>185)return[a.x,a.y];if(rb<=172&&ra>185)return[b.x,b.y];
+  return a.sp<=b.sp?[a.x,a.y]:[b.x,b.y]}
+
+function camTurnOver(){if(cam.on){cam.await=true;setCamState('Darts ziehen…','mv')}}
+
+function drawOverlay(){
+  const cv=$('#ov'),wr=$('#camWrap');if($('#cam').hidden)return;
+  const dpr=devicePixelRatio||1,w=wr.clientWidth,h=wr.clientHeight;if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  const pts=cam.calib||db.cal?.pts||[];
+  if(!cam.calib&&cam.hi){c.strokeStyle='#ffd23f';c.lineWidth=1.5;
+    for(const r of[170,162,107,99,15.9]){c.beginPath();for(let i=0;i<=72;i++){const a=i/72*2*Math.PI;const[u,v]=ap(cam.hi,r*Math.cos(a),r*Math.sin(a));i?c.lineTo(u*w,v*h):c.moveTo(u*w,v*h)}c.stroke()}
+    c.globalAlpha=.6;for(let i=0;i<20;i++){const a=(i*18-9-90)*Math.PI/180;const[u1,v1]=ap(cam.hi,15.9*Math.cos(a),15.9*Math.sin(a)),[u2,v2]=ap(cam.hi,170*Math.cos(a),170*Math.sin(a));c.beginPath();c.moveTo(u1*w,v1*h);c.lineTo(u2*w,v2*h);c.stroke()}c.globalAlpha=1}
+  pts.forEach((p,i)=>{c.fillStyle='#d4252b';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(p[0]*w,p[1]*h,8,0,7);c.fill();c.stroke();c.fillStyle='#fff';c.font='bold 12px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(['20','6','3','11'][i],p[0]*w,p[1]*h)});
+  if(cam.last&&Date.now()-cam.last.t<4000){const[x,y]=cam.last.tip;c.strokeStyle='#12864a';c.lineWidth=3;c.beginPath();c.arc(x*w,y*h,10,0,7);c.stroke()}}
+
+{const wr=$('#camWrap');
+ const pos=e=>{const r=wr.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+ wr.addEventListener('pointerdown',e=>{const p=pos(e);
+   if(cam.calib){cam.calib.push(p);if(cam.calib.length<4)camMsg(CAL_TXT[cam.calib.length]);else{db.cal={pts:cam.calib};cam.calib=null;save();setupH();camMsg('Kalibriert. Liegen die gelben Linien auf der Scheibe? Sonst rote Punkte verschieben.');setCamState('lernt Referenz…')}drawOverlay();return}
+   const P=db.cal?.pts;if(!P)return;const r=wr.getBoundingClientRect();
+   let bi=-1,bd=30;P.forEach((q,i)=>{const d=Math.hypot((q[0]-p[0])*r.width,(q[1]-p[1])*r.height);if(d<bd){bd=d;bi=i}});
+   if(bi>=0){cam.drag=bi;wr.setPointerCapture(e.pointerId)}});
+ wr.addEventListener('pointermove',e=>{if(cam.drag<0)return;db.cal.pts[cam.drag]=pos(e);cam.h=homog(db.cal.pts,BOARDPTS);cam.hi=homog(BOARDPTS,db.cal.pts);drawOverlay()});
+ wr.addEventListener('pointerup',()=>{if(cam.drag<0)return;cam.drag=-1;save();setupH()});
+ new ResizeObserver(drawOverlay).observe(wr)}
+
+/* ---------- Start ---------- */
+hot?.snapshot?.(()=>({cur,view}));
+function start(d){if(d&&d.cur&&!cur)cur=d.cur;if(d&&d.view)view=d.view;if(cur)view=view==='home'?'game':view;setupH();render()}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
