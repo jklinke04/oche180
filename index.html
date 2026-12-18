@@ -103,7 +103,7 @@ svg.tap{cursor:crosshair}
 table.gl{width:100%;border-collapse:collapse;font-size:15px}
 table.gl td,table.gl th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 /* camera */
-#cam{position:fixed;right:12px;bottom:12px;width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px #0007;z-index:20}
+#cam{position:fixed;right:12px;top:12px;width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px #0007;z-index:20}
 #cam.min{width:220px}#cam.min .cambody{display:none}
 .camhead{display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px}
 .camhead b{margin-right:auto}.camhead button{min-height:36px;padding:4px 12px}
@@ -141,7 +141,7 @@ table.gl td,table.gl th{text-align:left;padding:8px 6px;border-bottom:1px solid 
   <div class="camhead"><b>Kamera</b><span id="camState">aus</span><button data-act="camMin" aria-label="Minimieren">–</button><button data-act="camClose" aria-label="Schließen">×</button></div>
   <div class="camwrap" id="camWrap"><video id="vid" playsinline muted></video><canvas id="ov"></canvas></div>
   <div class="cambody">
-    <p id="camMsg" class="mut" style="margin:0">Kamera auf die Scheibe richten (möglichst frontal, leicht schräg von oben oder unten) und starten.</p>
+    <p id="camMsg" class="mut" style="margin:0;min-height:4.6em">Kamera auf die Scheibe richten (möglichst frontal, leicht schräg von oben oder unten) und starten.</p>
     <div class="row"><button class="pri" data-act="camStart" id="camStartBtn">Kamera starten</button><select id="camSel" aria-label="Kamera wählen"><option value="">Standardkamera</option></select></div>
     <div class="row"><button data-act="calib">Kalibrieren</button><button data-act="camRef">Referenz neu</button><button data-act="takeout">Darts gezogen</button></div>
     <label><input type="checkbox" id="camAuto" checked> Erkannte Würfe automatisch eintragen</label>
@@ -504,7 +504,7 @@ const A={
   camMin:()=>$('#cam').classList.toggle('min'),
   camClose:()=>{camStop();$('#cam').hidden=true},
   camStart:()=>cam.on?camStop():camStart(),
-  calib:()=>{cam.calib=[];camMsg(CAL_TXT[0]);drawOverlay()},
+  calib:()=>{cam.calib=[];cam.pend=null;camMsg(CAL_TXT[0]);drawOverlay()},
   camRef:()=>{cam.ref=null;cam.await=false;setCamState('kalibriert, lernt Referenz…')},
   takeout:()=>{cam.ref=null;cam.await=false;setCamState('lernt Referenz…')},
 };
@@ -521,8 +521,8 @@ document.addEventListener('change',e=>{if(e.target.id==='stIn'){setup.start=e.ta
 document.addEventListener('input',e=>{if(e.target.id==='camSens')$('#camSensV').textContent=e.target.value});
 
 /* ---------- Kamera-Erkennung ---------- */
-const CAL_TXT=['Punkt 1/4: Tippe auf die Außenkante des Doppelrings mittig über der 20 (oben).','Punkt 2/4: Außenkante Doppelring mittig an der 6 (rechts).','Punkt 3/4: Außenkante Doppelring mittig an der 3 (unten).','Punkt 4/4: Außenkante Doppelring mittig an der 11 (links).'];
-const cam={on:false,stream:null,W:320,H:180,cx:null,ref:null,prev:null,mask:null,roi:0,h:null,hi:null,state:'',stable:0,await:false,calib:null,timer:null,last:null,drag:-1,drift:0};
+const CAL_TXT=['Punkt 1/4: Finger auflegen, mit der Lupe genau ausrichten, loslassen. Ziel: Außenkante des Doppelrings mittig über der 20 (oben).','Punkt 2/4: Außenkante Doppelring mittig an der 6 (rechts).','Punkt 3/4: Außenkante Doppelring mittig an der 3 (unten).','Punkt 4/4: Außenkante Doppelring mittig an der 11 (links).'];
+const cam={on:false,stream:null,W:320,H:180,cx:null,ref:null,prev:null,mask:null,roi:0,h:null,hi:null,state:'',stable:0,await:false,calib:null,timer:null,last:null,drag:-1,drift:0,pend:null};
 function camMsg(t){$('#camMsg').textContent=t}
 function setCamState(t,cls=''){const e=$('#camState');e.textContent=t;e.className=cls}
 async function listCams(){try{if(!navigator.mediaDevices?.enumerateDevices)return;const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const sel=$('#camSel'),v=sel.value;
@@ -535,15 +535,21 @@ async function camStart(){
     const st=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{deviceId:{exact:id},width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});
     cam.stream=st;const v=$('#vid');v.srcObject=st;await v.play();
     if(!v.videoWidth)await new Promise(r=>v.addEventListener('loadedmetadata',r,{once:true}));
-    $('#camWrap').style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
-    cam.W=320;cam.H=Math.round(320*v.videoHeight/v.videoWidth);
-    const cv=document.createElement('canvas');cv.width=cam.W;cv.height=cam.H;cam.cx=cv.getContext('2d',{willReadFrequently:true});
+    fitVideo();
     cam.on=true;cam.ref=null;cam.prev=null;cam.await=false;$('#camStartBtn').textContent='Kamera stoppen';
     listCams();setupH();
     if(!cam.h){cam.calib=[];camMsg(CAL_TXT[0]);setCamState('Kalibrieren')}else{camMsg('Kalibrierung geladen. Prüfe, ob die Linien auf der Scheibe liegen – Punkte lassen sich verschieben.');setCamState('lernt Referenz…')}
     clearInterval(cam.timer);cam.timer=setInterval(tick,120);
   }catch(e){camStop();
     camMsg(e&&e.name==='NotAllowedError'?'Kamerazugriff verweigert oder in dieser Ansicht gesperrt. Öffne die App direkt im Browser (über HTTPS oder als lokale Datei) und erlaube die Kamera.':'Keine Kamera verfügbar ('+(e&&e.name||'Fehler')+'). In eingebetteten Vorschauen ist die Kamera gesperrt – öffne die App direkt im Browser.')}}
+// Bildbereich an das echte Kameraformat anpassen (iPhone liefert hochkant) und nie höher als ~55% des Bildschirms
+function fitVideo(){const v=$('#vid'),wr=$('#camWrap');if(!v.videoWidth)return;
+  const ar=v.videoWidth/v.videoHeight;wr.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
+  wr.style.width=`min(100%, calc(55vh * ${ar.toFixed(4)}))`;wr.style.marginInline='auto';
+  const W=320,H=Math.round(320/ar);
+  if(!cam.cx||cam.W!==W||cam.H!==H){cam.W=W;cam.H=H;const cv=document.createElement('canvas');cv.width=W;cv.height=H;cam.cx=cv.getContext('2d',{willReadFrequently:true});cam.prev=null;if(cam.on)setupH()}
+  drawOverlay()}
+$('#vid').addEventListener('resize',fitVideo);
 function camStop(){clearInterval(cam.timer);cam.on=false;if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null;$('#vid').srcObject=null;$('#camStartBtn').textContent='Kamera starten';setCamState('aus')}
 
 function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];
@@ -622,24 +628,41 @@ function camTurnOver(){if(cam.on){cam.await=true;setCamState('Darts ziehen…','
 
 function drawOverlay(){
   const cv=$('#ov'),wr=$('#camWrap');if($('#cam').hidden)return;
-  const dpr=devicePixelRatio||1,w=wr.clientWidth,h=wr.clientHeight;if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const dpr=devicePixelRatio||1,w=wr.clientWidth,h=wr.clientHeight;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
   const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
-  const pts=cam.calib||db.cal?.pts||[];
+  const pts=(cam.calib?cam.calib.concat(cam.pend?[cam.pend]:[]):db.cal?.pts)||[];
   if(!cam.calib&&cam.hi){c.strokeStyle='#ffd23f';c.lineWidth=1.5;
     for(const r of[170,162,107,99,15.9]){c.beginPath();for(let i=0;i<=72;i++){const a=i/72*2*Math.PI;const[u,v]=ap(cam.hi,r*Math.cos(a),r*Math.sin(a));i?c.lineTo(u*w,v*h):c.moveTo(u*w,v*h)}c.stroke()}
     c.globalAlpha=.6;for(let i=0;i<20;i++){const a=(i*18-9-90)*Math.PI/180;const[u1,v1]=ap(cam.hi,15.9*Math.cos(a),15.9*Math.sin(a)),[u2,v2]=ap(cam.hi,170*Math.cos(a),170*Math.sin(a));c.beginPath();c.moveTo(u1*w,v1*h);c.lineTo(u2*w,v2*h);c.stroke()}c.globalAlpha=1}
   pts.forEach((p,i)=>{c.fillStyle='#d4252b';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(p[0]*w,p[1]*h,8,0,7);c.fill();c.stroke();c.fillStyle='#fff';c.font='bold 12px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(['20','6','3','11'][i],p[0]*w,p[1]*h)});
-  if(cam.last&&Date.now()-cam.last.t<4000){const[x,y]=cam.last.tip;c.strokeStyle='#12864a';c.lineWidth=3;c.beginPath();c.arc(x*w,y*h,10,0,7);c.stroke()}}
+  if(cam.last&&Date.now()-cam.last.t<4000){const[x,y]=cam.last.tip;c.strokeStyle='#12864a';c.lineWidth=3;c.beginPath();c.arc(x*w,y*h,10,0,7);c.stroke()}
+  // Lupe: zeigt vergrößert, was unter dem Finger liegt
+  const lp=cam.pend||(cam.drag>=0&&db.cal?.pts[cam.drag]);const v=$('#vid');
+  if(lp&&v.videoWidth){const S=Math.min(130,w*.4),Z=3,src=S/Z/w*v.videoWidth,sh=src*(v.videoHeight/h)/(v.videoWidth/w);
+    const lx=lp[0]>.5?10:w-S-10,ly=10;c.save();c.beginPath();c.arc(lx+S/2,ly+S/2,S/2,0,7);c.clip();c.fillStyle='#000';c.fillRect(lx,ly,S,S);
+    try{c.drawImage(v,lp[0]*v.videoWidth-src/2,lp[1]*v.videoHeight-sh/2,src,sh,lx,ly,S,S)}catch(e){}
+    c.strokeStyle='#d4252b';c.lineWidth=1.5;c.beginPath();c.moveTo(lx+S/2,ly+8);c.lineTo(lx+S/2,ly+S-8);c.moveTo(lx+8,ly+S/2);c.lineTo(lx+S-8,ly+S/2);c.stroke();c.restore();
+    c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(lx+S/2,ly+S/2,S/2,0,7);c.stroke()}}
 
 {const wr=$('#camWrap');
  const pos=e=>{const r=wr.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
- wr.addEventListener('pointerdown',e=>{const p=pos(e);
-   if(cam.calib){cam.calib.push(p);if(cam.calib.length<4)camMsg(CAL_TXT[cam.calib.length]);else{db.cal={pts:cam.calib};cam.calib=null;save();setupH();camMsg('Kalibriert. Liegen die gelben Linien auf der Scheibe? Sonst rote Punkte verschieben.');setCamState('lernt Referenz…')}drawOverlay();return}
+ let off=[0,0];
+ const recalc=()=>{cam.h=homog(db.cal.pts,BOARDPTS);cam.hi=homog(BOARDPTS,db.cal.pts)};
+ wr.addEventListener('pointerdown',e=>{const p=pos(e);e.preventDefault();
+   if(cam.calib){cam.pend=p;wr.setPointerCapture(e.pointerId);drawOverlay();return}
    const P=db.cal?.pts;if(!P)return;const r=wr.getBoundingClientRect();
-   let bi=-1,bd=30;P.forEach((q,i)=>{const d=Math.hypot((q[0]-p[0])*r.width,(q[1]-p[1])*r.height);if(d<bd){bd=d;bi=i}});
-   if(bi>=0){cam.drag=bi;wr.setPointerCapture(e.pointerId)}});
- wr.addEventListener('pointermove',e=>{if(cam.drag<0)return;db.cal.pts[cam.drag]=pos(e);cam.h=homog(db.cal.pts,BOARDPTS);cam.hi=homog(BOARDPTS,db.cal.pts);drawOverlay()});
- wr.addEventListener('pointerup',()=>{if(cam.drag<0)return;cam.drag=-1;save();setupH()});
+   let bi=-1,bd=44;P.forEach((q,i)=>{const d=Math.hypot((q[0]-p[0])*r.width,(q[1]-p[1])*r.height);if(d<bd){bd=d;bi=i}});
+   if(bi>=0){cam.drag=bi;off=[P[bi][0]-p[0],P[bi][1]-p[1]];wr.setPointerCapture(e.pointerId);drawOverlay()}});
+ wr.addEventListener('pointermove',e=>{const p=pos(e);
+   if(cam.calib&&cam.pend){cam.pend=p;drawOverlay();return}
+   if(cam.drag<0)return;db.cal.pts[cam.drag]=[p[0]+off[0],p[1]+off[1]];recalc();drawOverlay()});
+ const up=()=>{
+   if(cam.calib&&cam.pend){cam.calib.push(cam.pend);cam.pend=null;
+     if(cam.calib.length<4)camMsg(CAL_TXT[cam.calib.length]);
+     else{db.cal={pts:cam.calib};cam.calib=null;save();setupH();camMsg('Kalibriert. Liegen die gelben Linien auf der Scheibe? Sonst rote Punkte mit dem Finger verschieben (die Lupe oben hilft).');setCamState('lernt Referenz…')}
+     drawOverlay();return}
+   if(cam.drag<0)return;cam.drag=-1;save();setupH();drawOverlay()};
+ wr.addEventListener('pointerup',up);wr.addEventListener('pointercancel',up);
  new ResizeObserver(drawOverlay).observe(wr)}
 
 /* ---------- Start ---------- */
