@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oche – Dart-Scorer</title>
 <meta name="claude:search" content="Dart-Scorer mit Kamera-Erkennung für bis zu vier Spieler am selben Board. X01 (501, 301, 701) mit Double-In und Double-Out, Cricket und Around the Clock, Average, First-9, Checkout-Vorschläge und Spielerprofile mit Langzeit-Statistik. Dunkle Oberfläche mit einer antippbaren Dartscheibe als Eingabe, ähnlich einer automatischen Dart-Zähl-App.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e110f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oche">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -640,6 +646,7 @@ function drawOverlay(){
 hot?.snapshot?.(()=>({cur,view}));
 function start(d){if(d&&d.cur&&!cur)cur=d.cur;if(d&&d.view)view=d.view;if(cur)view=view==='home'?'game':view;setupH();render()}
 hot?.ready?hot.ready(start):start(hot?.data??{});
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
 </body>
